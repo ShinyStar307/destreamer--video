@@ -1,251 +1,124 @@
-# This project is abandoned. It will probably not work anymore against your MS Stream tenant.
+# Destreamer
 
-# A heartfelt thank you to all the contributors over the years. You are the real MVPs. 💖
+Save Microsoft Stream videos for offline enjoyment.
 
-## Check out kylon's Sharedown for a SharePoint-backend implementation - https://github.com/kylon/Sharedown
+**Version:** 2.1.0
 
-<hr>
+**Description**
 
-![destreamer](assets/logo.png)
+- Destreamer lets you download videos from Microsoft Stream by performing an authenticated session and using FFmpeg to capture HLS streams.
 
-_(Alternative artwork proposals are welcome! Submit one through an Issue.)_
+**Features**
 
-# Saves Microsoft Stream videos for offline enjoyment
+- Login through a Chromium instance (puppeteer) and cache tokens
+- Download video + optional closed captions
+- Re-encode or pass-through audio/video tracks using FFmpeg
+- Output filename templating and per-video output directories
+- Simulate mode for printing metadata without downloading
 
-### v2 Release, codename _Hammer of Dawn<sup>TM</sup>_
+**Requirements**
 
-This release would not have been possible without the code and time contributed by two distinguished developers: [@lukaarma](https://github.com/lukaarma) and [@kylon](https://github.com/kylon). Thank you!
+- Node.js (12+ recommended)
+- npm/yarn
+- FFmpeg available on PATH (used to download and mux HLS streams)
+- (Puppeteer will download a compatible Chromium binary automatically)
 
-### Specialized versions
+**Quick install (from source)**
 
-- [Politecnico di Milano][polimi]: fork over at https://github.com/SamanFekri/destreamer
-- [Università di Pisa][unipi]: fork over at https://github.com/Guray00/destreamer-unipi
-- [Università della Calabria][unical]: fork over at https://github.com/peppelongo96/UnicalDown
-- [Università degli Studi di Parma][unipr]: fork over at https://github.com/vRuslan/destreamer-unipr
-
-## What's new
-### v2.2
-
-- Added title template
-
-### v2.1
-
-- Major code refactoring (all credits to @lukaarma)
-- Destreamer is now able to refresh the session's access token. Use this with `-k` (keep cookies) and tick "Remember Me" on login.
-- We added support for closed captions (see `--closedCaptions` below)
-
-## Disclaimer
-
-Hopefully this doesn't break the end user agreement for Microsoft Stream. Since we're simply saving the HLS stream to disk as if we were a browser, this does not abuse the streaming endpoints. However i take no responsibility if either Microsoft or your Office 365 admins request a chat with you in a small white room.
-
-## Prereqs
-
-- [**Node.js**][node]: You'll need Node.js version 8.0 or higher. A GitHub Action runs tests on all major Node versions on every commit. One caveat for Node 8, if you get a `Parse Error` with `code: HPE_HEADER_OVERFLOW` you're out of luck and you'll need to upgrade to Node 10+. PLEASE NOTE WE NO LONGER TEST BUILDS AGAINST NODE 8.x. YOU ARE ON YOUR OWN.
-- **npm**: usually comes with Node.js, type `npm` in your terminal to check for its presence
-- [**ffmpeg**][ffmpeg]: a recent version (year 2019 or above), in `$PATH` or in the same directory as this README file (project root).
-- [**git**][git]: one or more npm dependencies require git.
-
-Destreamer takes a [honeybadger](https://www.youtube.com/watch?v=4r7wHMg5Yjg) approach towards the OS it's running on. We've successfully tested it on Windows, macOS and Linux.
-
-## Limits and limitations
-
-Make sure you use the right script (`.sh`, `.ps1` or `.cmd`) and escape char (if using line breaks) for your shell.
-PowerShell uses a backtick [ **`** ] and cmd.exe uses a caret [ **^** ].
-
-Note that destreamer won't run in an elevated (Administrator/root) shell. Running inside **Cygwin/MinGW/MSYS** may also fail, please use **cmd.exe** or **PowerShell** if you're on Windows.
-
-**WSL** (Windows Subsystem for Linux) is not supported as it can't easily pop up a browser window. It *may* work by installing an X Window server (like [Xming][xming]) and exporting the default display to it (`export DISPLAY=:0`) before running destreamer. See [this issue for more on WSL v1 and v2][wsl].
-
-## Can i plug in my own browser?
-
-Yes, yes you can. This may be useful if your main browser has some authentication plugins that are required for you to logon to your Microsoft Stream tenant.
-To use your own browser for the authentication part, locate the following snippet in `src/destreamer.ts` and `src/TokenCache.ts`:
-
-```typescript
-const browser: puppeteer.Browser = await puppeteer.launch({
-  executablePath: getPuppeteerChromiumPath(),
-  // …
-});
+```bash
+git clone https://github.com/snobu/destreamer.git
+cd destreamer
+npm install
+npm run build
+# run directly
+node build/src/destreamer.js [options]
 ```
 
-Navigate to `chrome://version` in the browser you want to plug in and copy executable path from there. Use double backslash for Windows.
+You can also use the provided platform scripts (`destreamer.sh`, `destreamer.ps1`, `destreamer.cmd`) to run the built script.
 
-Now, change `executablePath` to reflect the path to your browser and profile (i.e. to use Microsoft Edge on Windows):
-```typescript
-        executablePath: 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
+**Basic usage**
+
+- Download a single video by URL:
+
+```bash
+node build/src/destreamer.js -i https://web.microsoftstream.com/video/<GUID>
 ```
 
-You can add `userDataDir` right after `executablePath` with the path to your browser profile (also shown in `chrome://version`) if you want that loaded as well.
+- Download multiple videos (space separated list):
 
-Remember to rebuild (`npm run build`) every time you change this configuration.
-
-## How to build
-
-To build destreamer clone this repository, install dependencies and run the build script -
-
-```sh
-$ git clone https://github.com/snobu/destreamer
-$ cd destreamer
-$ npm install
-$ npm run build
+```bash
+node build/src/destreamer.js -i <url1> <url2> <url3>
 ```
 
-## Usage
+- Use an input text file (one URL per line, optionally followed by an output directory):
 
-```
-$ ./destreamer.sh
-
-Options:
-  --help                  Show help                                                                            [boolean]
-  --version               Show version number                                                                  [boolean]
-  --username, -u          The username used to log into Microsoft Stream (enabling this will fill in the email field for
-                          you).                                                                                 [string]
-  --videoUrls, -i         List of urls to videos or Microsoft Stream groups.                                     [array]
-  --inputFile, -f         Path to text file containing URLs and optionally outDirs. See the README for more on outDirs.
-                                                                                                                [string]
-  --outputDirectory, -o   The directory where destreamer will save your downloads.          [string] [default: "videos"]
-  --outputTemplate, -t    The template for the title. See the README for more info.
-                                                                [string] [default: "{title} - {publishDate} {uniqueId}"]
-  --keepLoginCookies, -k  Let Chromium cache identity provider cookies so you can use "Remember me" during login.
-                          Must be used every subsequent time you launch Destreamer if you want to log in automatically.
-                                                                                              [boolean] [default: false]
-  --noExperiments, -x     Do not attempt to render video thumbnails in the console.           [boolean] [default: false]
-  --simulate, -s          Disable video download and print metadata information to the console.
-                                                                                              [boolean] [default: false]
-  --verbose, -v           Print additional information to the console (use this before opening an issue on GitHub).
-                                                                                              [boolean] [default: false]
-  --closedCaptions, --cc  Check if closed captions are available and let the user choose which one to download (will not
-                          ask if only one available).                                         [boolean] [default: false]
-  --noCleanup, --nc       Do not delete the downloaded video file when an FFmpeg error occurs.[boolean] [default: false]
-  --vcodec                Re-encode video track. Specify FFmpeg codec (e.g. libx265) or set to "none" to disable video.
-                                                                                              [string] [default: "copy"]
-  --acodec                Re-encode audio track. Specify FFmpeg codec (e.g. libopus) or set to "none" to disable audio.
-                                                                                              [string] [default: "copy"]
-  --format                Output container format (mkv, mp4, mov, anything that FFmpeg supports).
-                                                                                               [string] [default: "mkv"]
-  --skip                  Skip download if file already exists.                               [boolean] [default: false]
+```bash
+node build/src/destreamer.js -f urls.txt
 ```
 
-- both --videoUrls and --inputFile also accept Microsoft Teams Groups url so if your Organization placed the videos you are interested in a group you can copy the link and Destreamer will download all the videos it can inside it! A group url looks like this https://web.microsoftstream.com/group/XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX
+**Common options**
 
-- Passing `--username` is optional. It's there to make logging in faster (the username field will be populated automatically on the login form).
+- `-u`, `--username` : Prefill the login email address for the interactive login.
+- `-i`, `--videoUrls` : List of video/group URLs.
+- `-f`, `--inputFile` : Path to a `.txt` file with URLs (optionally with per-line output dir).
+- `-o`, `--outputDirectory` : Directory where downloads are saved (default: `videos`).
+- `-t`, `--outputTemplate` : Template for output filename (default: `{title} - {publishDate} {uniqueId}`).
+- `-k`, `--keepLoginCookies` : Let Chromium persist identity cookies for future runs.
+- `-x`, `--noExperiments` : Disable rendering thumbnails in the console.
+- `-s`, `--simulate` : Print metadata without downloading video.
+- `-v`, `--verbose` : Enable verbose logging.
+- `-cc`, `--closedCaptions` : Check for closed captions and prompt which to download.
+- `--vcodec` : Re-encode video track (FFmpeg codec) or `none` to disable video (default: `copy`).
+- `--acodec` : Re-encode audio track (FFmpeg codec) or `none` to disable audio (default: `copy`).
+- `--format` : Output container format (e.g. `mkv`, `mp4`) (default: `mkv`).
+- `--skip` : Skip download if output file already exists.
+- `--nc`, `--noCleanup` : Do not delete partial output on FFmpeg error.
 
-- You can use an absolute path for `-o` (output directory), for example `/mnt/videos`.
+**Output template elements**
 
-- We default to `.mkv` for the output container. If you prefer something else (like `mp4`), pass `--format mp4`.
+The `--outputTemplate` option supports the following template elements:
 
-Download a video -
-```sh
-$ ./destreamer.sh -i "https://web.microsoftstream.com/video/VIDEO-1"
+- `title`
+- `duration`
+- `publishDate`
+- `publishTime`
+- `author`
+- `authorEmail`
+- `uniqueId`
+
+Example template:
+
+```bash
+node build/src/destreamer.js -i <url> -t "{title} - {publishDate} {uniqueId}"
 ```
 
-Download a video and re-encode with HEVC (libx265) -
-```sh
-$ ./destreamer.sh -i "https://web.microsoftstream.com/video/VIDEO-1" --vcodec libx265
+**Input file format**
+
+The input `.txt` file accepts one URL per line. Optionally, you can append an output directory after the URL separated by whitespace to override the global output directory for that specific URL.
+
+Example `urls.txt`:
+
+```
+https://web.microsoftstream.com/video/<GUID1>
+https://web.microsoftstream.com/video/<GUID2> custom-output-dir
 ```
 
-Download a video and speed up the interactive login by automagically filling in the username -
-```sh
-$ ./destreamer.sh -u user@example.com -i "https://web.microsoftstream.com/video/VIDEO-1"
-```
+**Notes & Troubleshooting**
 
-Download a video to a custom path -
-```sh
-$ ./destreamer.sh -i "https://web.microsoftstream.com/video/VIDEO-1" -o /Users/hacker/Downloads
-```
+- Ensure `ffmpeg` is installed and in your `PATH` otherwise downloads/muxing will fail.
+- If running on Windows, prefer PowerShell or `cmd.exe` to avoid terminal limitations that affect the progress bar.
+- Use `--simulate` to validate inputs and templates without invoking FFmpeg.
 
-Download two or more videos -
-```sh
-$ ./destreamer.sh -i "https://web.microsoftstream.com/video/VIDEO-1" \
-                     "https://web.microsoftstream.com/video/VIDEO-2"
-```
+**Development**
 
-Download many videos but read URLs from a file -
-```sh
-$ ./destreamer.sh -f list.txt
-```
-### Input file
-You can create a `.txt` file containing your video URLs, one video per line. The text file can have any name, followed by the `.txt` extension.
-Additionally you can have destreamer download each video in the input list to a separate directory.
-These optional lines must start with white space(s).
+- Build: `npm run build`
+- Test: `npm test` (after build)
+- Lint: `npm run lint`
 
-Usage -
-```
-https://web.microsoftstream.com/video/xxxxxxxx-aaaa-xxxx-xxxx-xxxxxxxxxxxx
- -dir="videos/lessons/week1"
-https://web.microsoftstream.com/video/xxxxxxxx-aaaa-xxxx-xxxx-xxxxxxxxxxxx
- -dir="videos/lessons/week2"
-```
+**Contributing**
 
-### Title template
-The `-t` option allows user to specify a custom filename for the videos.
+Contributions are welcome. Open issues or PRs on the upstream repository at https://github.com/snobu/destreamer.
 
-You can use one or more of the following magic sequence which will get substituted at runtime. The magic sequence must be surrounded by curly brackets like this: `{title} {publishDate}`
+**License**
 
-- `title`: Video title
-- `duration`: Video duration in HH:MM:SS format
-- `publishDate`: The date when the video was published in YYYY-MM-DD format
-- `publishTime`: The time the video was published in HH:MM:SS format
-- `author`: Name of video publisher
-- `authorEmail`: E-mail of video publisher
-- `uniqueId`: An _unique-enough_ ID generated from the video metadata
-
-Examples -
-```
-Input:
-    -t 'This is an example'
-
-Expected filename:
-    This is an example.mkv
-
-Input:
-    -t 'This is an example by {author}'
-
-Expected filename:
-    This is an example by lukaarma.mkv
-
-Input:
-    -t '{title} - {duration} - {publishDate} - {publishTime} - {author} - {authorEmail} - {uniqueId}'
-
-Expected filename:
-    This is an example - 0:16:18 - 2020-07-30 - 10:30:13 - lukaarma - example@domain.org - #3c6ca929.mkv
-```
-
-## Expected output
-
-Windows Terminal -
-
-![screenshot](assets/screenshot-win.png)
-
-iTerm2 on a Mac -
-
-![screenshot](assets/screenshot-mac.png)
-
-By default, downloads are saved under project root `Destreamer/videos/` ( Not the system media Videos folder ), unless specified by `-o` (output directory).
-
-## KNOWN BUGS
-
-If you get a
-```
-[FATAL ERROR] Unknown error: exit code 4
-````
-when running destreamer, then make sure you're running a recent (post year 2019), stable version of **ffmpeg**.
-
-## Contributing
-
-Contributions are welcome. Open an issue first before sending in a pull request. All pull requests require at least one code review before they are merged to master.
-
-## Found a bug?
-
-Please open an [issue](https://github.com/snobu/destreamer/issues) and we'll look into it.
-
-
-[ffmpeg]: https://www.ffmpeg.org/download.html
-[xming]: https://sourceforge.net/projects/xming/
-[node]: https://nodejs.org/en/download/
-[git]: https://git-scm.com/downloads
-[wsl]: https://github.com/snobu/destreamer/issues/90#issuecomment-619377950
-[polimi]: https://www.polimi.it
-[unipi]: https://www.unipi.it/
-[unical]: https://www.unical.it/portale/
-[unipr]: https://www.unipr.it/
+This project is licensed under the MIT License. See the `LICENSE` file for details.
